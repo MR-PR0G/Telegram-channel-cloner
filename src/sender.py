@@ -65,6 +65,16 @@ async def _download_and_send_fallback(client: TelegramClient, entity, file, **kw
                     pass
     return None
 
+async def _send_overflow_caption(client: TelegramClient, entity, sent_msg, overflow_text: str) -> None:
+    if not overflow_text or not config.SPLIT_LONG_CAPTION or not sent_msg:
+        return
+    first_msg_id = sent_msg[0].id if isinstance(sent_msg, list) else sent_msg.id
+    try:
+        await client.send_message(entity, message=overflow_text, reply_to=first_msg_id)
+        await apply_delay()
+    except Exception as ex:
+        logger.warning(f"Failed sending caption overflow text: {ex}")
+
 async def send_file_safe(client: TelegramClient, entity, file, **kwargs) -> any:
     if config.DESTINATION_TOPIC_ID and ('reply_to' not in kwargs or kwargs.get('reply_to') is None):
         kwargs['reply_to'] = config.DESTINATION_TOPIC_ID
@@ -80,15 +90,7 @@ async def send_file_safe(client: TelegramClient, entity, file, **kwargs) -> any:
         try:
             sent_msg = await client.send_file(entity, file, **kwargs)
             await apply_delay()
-
-            if overflow_text and config.SPLIT_LONG_CAPTION and sent_msg:
-                first_msg_id = sent_msg[0].id if isinstance(sent_msg, list) else sent_msg.id
-                try:
-                    await client.send_message(entity, message=overflow_text, reply_to=first_msg_id)
-                    await apply_delay()
-                except Exception as ex:
-                    logger.warning(f"Failed sending caption overflow text: {ex}")
-
+            await _send_overflow_caption(client, entity, sent_msg, overflow_text)
             return sent_msg
         except FloodWaitError as e:
             logger.warning(f"FloodWait encountered during file send: sleeping for {e.seconds} seconds.")
@@ -98,6 +100,7 @@ async def send_file_safe(client: TelegramClient, entity, file, **kwargs) -> any:
             if config.BYPASS_RESTRICTED_MEDIA:
                 fallback_msg = await _download_and_send_fallback(client, entity, file, **kwargs)
                 if fallback_msg:
+                    await _send_overflow_caption(client, entity, fallback_msg, overflow_text)
                     return fallback_msg
             retries += 1
             if retries > config.MAX_RETRIES:

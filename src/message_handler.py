@@ -32,11 +32,19 @@ async def process_single_message(
         return False
 
     raw_text = message.message or ""
+    if config.FILTER_KEYWORDS:
+        text_lower = raw_text.lower()
+        if not any(kw.lower() in text_lower for kw in config.FILTER_KEYWORDS):
+            return False
+
     processed_text = process_text_content(
         raw_text, 
         source_username=source_username, 
         dest_username=dest_username
     )
+
+    if config.DRY_RUN:
+        return True
 
     reply_to_id = None
     if message.reply_to and message.reply_to.reply_to_msg_id:

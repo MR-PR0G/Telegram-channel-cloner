@@ -54,6 +54,8 @@ MIN_MSG_ID: int = 0
 MAX_MSG_ID: int = 0
 START_DATE: Optional[str] = None
 END_DATE: Optional[str] = None
+FILTER_KEYWORDS: List[str] = []
+DRY_RUN: bool = False
 
 SOURCE_TOPIC_ID: Optional[int] = None
 DESTINATION_TOPIC_ID: Optional[int] = None

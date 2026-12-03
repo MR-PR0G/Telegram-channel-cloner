@@ -23,6 +23,8 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument("--batch-cooldown", type=float, default=None, help="Cooldown duration in seconds after each batch")
     parser.add_argument("--min-id", type=int, default=None, help="Minimum message ID to clone")
     parser.add_argument("--max-id", type=int, default=None, help="Maximum message ID to clone")
+    parser.add_argument("--filter-keyword", action="append", default=None, help="Only clone messages containing this keyword (repeatable)")
+    parser.add_argument("--dry-run", action="store_true", help="Simulate cloning and show summary without sending messages")
     return parser.parse_args()
 
 async def async_main() -> None:
@@ -37,6 +39,10 @@ async def async_main() -> None:
         config.MIN_MSG_ID = args.min_id
     if args.max_id is not None:
         config.MAX_MSG_ID = args.max_id
+    if args.filter_keyword:
+        config.FILTER_KEYWORDS = args.filter_keyword
+    if args.dry_run:
+        config.DRY_RUN = True
 
     client = await get_authenticated_client()
 

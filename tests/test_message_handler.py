@@ -51,3 +51,21 @@ async def test_process_single_message_text_success():
         success = await process_single_message(client, msg, destination_id=123, reply_mapping=reply_map)
         assert success is True
         assert reply_map[15] == 999
+
+@pytest.mark.asyncio
+async def test_process_single_message_keyword_filter():
+    client = MagicMock()
+    msg = MagicMock()
+    msg.id = 20
+    msg.media = None
+    msg.message = "Python release notes"
+    msg.reply_to = None
+    msg.date = None
+    msg.entities = None
+
+    with patch.object(config, "FILTER_KEYWORDS", ["rust"]), patch.object(config, "DRY_RUN", True):
+        assert await process_single_message(client, msg, destination_id=123, reply_mapping={}) is False
+
+    with patch.object(config, "FILTER_KEYWORDS", ["python"]), patch.object(config, "DRY_RUN", True):
+        assert await process_single_message(client, msg, destination_id=123, reply_mapping={}) is True
+        client.send_message.assert_not_called()
