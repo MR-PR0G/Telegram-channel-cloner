@@ -1,4 +1,4 @@
-# 🚀 Telegram Channel Clone Theta (v0.1.2)
+# 🚀 Telegram Channel Clone Theta (v0.1.3)
 
 An ultra-resilient, production-grade asynchronous CLI application built with **Python 3.12+** and **Telethon** to seamlessly clone message histories from any accessible Telegram channel, group, or **Saved Messages** to a destination channel/group.
 
@@ -16,8 +16,12 @@ Cloning massive Telegram channels (10,000+ to 50,000+ messages) often fails due 
 
 ---
 
-## 🌟 What's New in v0.1.2
+## 🌟 What's New in v0.1.3
 
+- 🧪 **Dry-Run Simulation (`--dry-run`)**: Preview exact message counts and filter results with a full summary table without sending any messages or modifying `progress.json`.
+- 🔍 **Keyword Filtering (`--filter-keyword`)**: Selectively clone only messages and media albums matching specific keywords.
+- 📋 **End-of-Clone Summary Dashboard**: Displays total copied, skipped/filtered, failed counts, elapsed time, and average speed upon completion.
+- 🧩 **Album Filter Enforcement & Protected Caption Chaining**: Enforces ID, media-type, and file-size filters consistently across grouped albums, and preserves overflow caption reply-chaining on forward-restricted channels.
 - 🛡️ **Protected Content Bypass (`ChatForwardsRestrictedError`)**: Channels with "Restrict saving content" enabled no longer fail. The engine automatically downloads the media to temporary storage, re-uploads it cleanly to the destination, and purges local temp files immediately.
 - 🔗 **Smart Link Preview Handling (`MessageMediaWebPage`)**: Webpage previews and shared URLs are no longer misidentified as unknown media. All links, articles, and preview metadata are preserved and transmitted cleanly.
 - 🎯 **Direct Input Resolution**: Paste channel IDs (`-100...`), `@username`, or `t.me/...` invite links directly into the interactive prompt without needing them to appear in cached dialogs.
