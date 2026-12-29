@@ -17,11 +17,18 @@ class CloneProgress:
     source_title: str
     destination_title: str
 
+def _atomic_write_bytes(path: str, payload: bytes) -> None:
+    tmp_path = f"{path}.tmp"
+    with open(tmp_path, "wb") as f:
+        f.write(payload)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp_path, path)
+
 def save_progress(progress: CloneProgress) -> None:
     try:
         data = asdict(progress)
-        with open(config.PROGRESS_FILE, "wb") as f:
-            f.write(orjson.dumps(data, option=orjson.OPT_INDENT_2))
+        _atomic_write_bytes(config.PROGRESS_FILE, orjson.dumps(data, option=orjson.OPT_INDENT_2))
     except Exception as e:
         logger.error(f"Failed to save progress: {e}")
 
@@ -68,8 +75,7 @@ def save_failed_messages(msg_ids: List[int]) -> None:
         if not unique_sorted:
             clear_failed_messages()
             return
-        with open(config.FAILED_LOG_FILE, "wb") as f:
-            f.write(orjson.dumps(unique_sorted, option=orjson.OPT_INDENT_2))
+        _atomic_write_bytes(config.FAILED_LOG_FILE, orjson.dumps(unique_sorted, option=orjson.OPT_INDENT_2))
     except Exception as e:
         logger.error(f"Failed writing failed messages: {e}")
 

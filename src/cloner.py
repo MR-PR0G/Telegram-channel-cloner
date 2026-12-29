@@ -2,6 +2,10 @@ import asyncio
 import time
 from typing import List, Dict, Optional
 from telethon import TelegramClient
+from telethon.errors import (
+    ChannelPrivateError, ChatAdminRequiredError,
+    UserDeactivatedBanError, AuthKeyUnregisteredError
+)
 from rich.console import Console
 from rich.layout import Layout
 from rich.live import Live
@@ -55,7 +59,7 @@ async def get_total_messages_count(client: TelegramClient, source_id: int) -> in
         if config.SOURCE_TOPIC_ID:
             kwargs['reply_to'] = config.SOURCE_TOPIC_ID
         res = await client.get_messages(source_id, limit=0, **kwargs)
-        if res and hasattr(res, 'total') and res.total is not None:
+        if res is not None and hasattr(res, 'total') and res.total is not None:
             return res.total
     except Exception as e:
         logger.warning(f"Fast total calculation failed: {e}. Falling back to iteration.")
@@ -99,6 +103,7 @@ async def execute_cloning(
             return
 
         caption_text = ""
+        raw_album_text = ""
         reply_to_id = None
         has_pinned = False
         media_payload = []
@@ -123,6 +128,7 @@ async def execute_cloning(
             if getattr(msg, 'pinned', False):
                 has_pinned = True
             if msg.message:
+                raw_album_text = f"{raw_album_text}\n{msg.message}".strip()
                 caption_text = process_text_content(
                     msg.message, source_username=source_username, dest_username=dest_username
                 ) or ""
@@ -135,7 +141,7 @@ async def execute_cloning(
                 valid_album_msgs.append(msg)
 
         if config.FILTER_KEYWORDS:
-            combined_text = (caption_text or "").lower()
+            combined_text = raw_album_text.lower()
             if not any(kw.lower() in combined_text for kw in config.FILTER_KEYWORDS):
                 skipped_tracker += len(valid_album_msgs)
                 album_accumulator.clear()
@@ -218,6 +224,10 @@ async def execute_cloning(
 
                 messages_chunk = await asyncio.wait_for(client.get_messages(source_id, **get_kwargs), timeout=12.0)
                 status_msg = "Running"
+            except (ChannelPrivateError, ChatAdminRequiredError, UserDeactivatedBanError, AuthKeyUnregisteredError) as perm_err:
+                logger.error(f"Fatal permission/session error at message ID {current_checkpoint_id}: {perm_err}")
+                console.print(f"\n[bold red]Fatal error: {perm_err}[/bold red]")
+                break
             except (asyncio.TimeoutError, Exception) as net_err:
                 logger.error(f"Network error at message ID {current_checkpoint_id}: {net_err}")
                 status_msg = "Connection Disrupted. Reconnecting..."

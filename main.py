@@ -2,6 +2,7 @@ import asyncio
 import sys
 import argparse
 from rich.console import Console
+from telethon import utils as tl_utils
 import config
 from src.logger import setup_logger
 from src.authentication import get_authenticated_client
@@ -79,6 +80,8 @@ async def async_main() -> None:
                 source_dialog = await search_dialogs(client, cached_dialogs, "Select source channel: ")
                 dest_dialog = await search_dialogs(client, cached_dialogs, "Select destination channel: ")
 
+            src_id = tl_utils.get_peer_id(getattr(source_dialog, "entity", source_dialog))
+            dst_id = tl_utils.get_peer_id(getattr(dest_dialog, "entity", dest_dialog))
             src_title = get_entity_display_name(source_dialog)
             dst_title = get_entity_display_name(dest_dialog)
             src_user = get_entity_username(source_dialog)
@@ -86,8 +89,8 @@ async def async_main() -> None:
 
             await execute_retry_failed_messages(
                 client=client,
-                source_id=source_dialog.id,
-                destination_id=dest_dialog.id,
+                source_id=src_id,
+                destination_id=dst_id,
                 source_title=src_title,
                 destination_title=dst_title,
                 source_username=src_user,
@@ -122,11 +125,14 @@ async def async_main() -> None:
                 use_resume = False
 
     if not use_resume:
-        clear_progress()
+        if not config.DRY_RUN:
+            clear_progress()
         cached_dialogs = await fetch_cached_dialogs(client)
         source_dialog = await search_dialogs(client, cached_dialogs, "Search source channel: ")
         dest_dialog = await search_dialogs(client, cached_dialogs, "Search destination channel: ")
 
+    source_id = tl_utils.get_peer_id(getattr(source_dialog, "entity", source_dialog))
+    dest_id = tl_utils.get_peer_id(getattr(dest_dialog, "entity", dest_dialog))
     source_title = get_entity_display_name(source_dialog)
     dest_title = get_entity_display_name(dest_dialog)
     source_username = get_entity_username(source_dialog)
@@ -135,8 +141,8 @@ async def async_main() -> None:
     try:
         await execute_cloning(
             client=client,
-            source_id=source_dialog.id,
-            destination_id=dest_dialog.id,
+            source_id=source_id,
+            destination_id=dest_id,
             source_title=source_title,
             destination_title=dest_title,
             source_username=source_username,
@@ -145,7 +151,8 @@ async def async_main() -> None:
             initial_copied=initial_copied_count
         )
 
-        clear_progress()
+        if not config.DRY_RUN:
+            clear_progress()
         console.print("\n[bold green]Cloning completed successfully.[/bold green]")
 
     except (KeyboardInterrupt, SystemExit):

@@ -62,9 +62,30 @@ def process_text_content(
 
     return modified.strip()
 
+def split_text_chunks(text: str, max_length: int = 4096) -> list[str]:
+    if not text:
+        return []
+    chunks: list[str] = []
+    remaining = text
+    while len(remaining) > max_length:
+        head, tail = truncate_caption(remaining, max_length)
+        if head:
+            chunks.append(head)
+        if not tail or tail == remaining:
+            chunks.append(remaining[:max_length])
+            remaining = remaining[max_length:]
+        else:
+            remaining = tail
+    if remaining:
+        chunks.append(remaining)
+    return chunks
+
 def is_date_in_range(msg_date: Optional[datetime]) -> bool:
     if not msg_date:
         return True
+
+    if msg_date.tzinfo is None:
+        msg_date = msg_date.replace(tzinfo=timezone.utc)
 
     if config.START_DATE:
         try:

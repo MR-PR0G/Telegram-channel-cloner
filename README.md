@@ -1,4 +1,4 @@
-# 🚀 Telegram Channel Clone Theta (v0.1.3)
+# 🚀 Telegram Channel Clone Theta (v0.1.4)
 
 An ultra-resilient, production-grade asynchronous CLI application built with **Python 3.12+** and **Telethon** to seamlessly clone message histories from any accessible Telegram channel, group, or **Saved Messages** to a destination channel/group.
 
@@ -16,8 +16,13 @@ Cloning massive Telegram channels (10,000+ to 50,000+ messages) often fails due 
 
 ---
 
-## 🌟 What's New in v0.1.3
+## 🌟 What's New in v0.1.4
 
+- ⚡ **Instant Total Count Fix (`TotalList`)**: Fixed a subtle bug where `limit=0` returned an empty `TotalList`, previously triggering a full channel scan instead of returning `.total` in 1 API call.
+- ✂️ **Automatic Long-Message Splitting (> 4096 chars)**: Long text messages and caption overflows exceeding Telegram's 4096-character limit are now automatically split into chained reply messages.
+- 💾 **Atomic Progress & Failed-Queue Writes**: Checkpoints (`progress.json` and `failed_messages.json`) now write via temp-file replacement to prevent JSON corruption on crashes or sudden disconnects.
+- 🎯 **Marked Peer ID & `t.me` Link Fixes**: Direct `@username` and `t.me/c/...` resolutions now convert entity IDs with `get_peer_id()` so resuming channels always succeeds.
+- 🛡️ **Resilience & Dry-Run Hardening**: Fails fast on permanent permission/session errors (no infinite reconnect loops), preserves `progress.json` in `--dry-run`, handles `FloodWaitError` inside restricted-media fallback, and matches raw album text for `--filter-keyword`.
 - 🧪 **Dry-Run Simulation (`--dry-run`)**: Preview exact message counts and filter results with a full summary table without sending any messages or modifying `progress.json`.
 - 🔍 **Keyword Filtering (`--filter-keyword`)**: Selectively clone only messages and media albums matching specific keywords.
 - 📋 **End-of-Clone Summary Dashboard**: Displays total copied, skipped/filtered, failed counts, elapsed time, and average speed upon completion.

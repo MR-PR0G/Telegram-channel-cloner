@@ -47,9 +47,9 @@ async def process_single_message(
         return True
 
     reply_to_id = None
-    if message.reply_to and message.reply_to.reply_to_msg_id:
-        old_reply_id = message.reply_to.reply_to_msg_id
-        reply_to_id = reply_mapping.get(old_reply_id)
+    orig_reply_id = getattr(message.reply_to, "reply_to_msg_id", None) if message.reply_to else None
+    if orig_reply_id:
+        reply_to_id = reply_mapping.get(orig_reply_id)
 
     try:
         sent_msg = None

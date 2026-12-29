@@ -46,11 +46,18 @@ async def search_dialogs(client: TelegramClient, dialogs: List[Dialog], prompt_t
             if query_lower in title or query_lower in username or (is_saved and "saved" in query_lower):
                 matches.append(dialog)
 
-        # Fallback: check direct ID or @username resolution
+        # Fallback: check direct ID, @username, or t.me link resolution
         if not matches and (search_query.startswith("-100") or search_query.lstrip("-").isdigit() or search_query.startswith("@") or "t.me/" in search_query):
             try:
-                target = search_query.split("t.me/")[-1].replace("/", "") if "t.me/" in search_query else search_query
-                target = int(target) if target.lstrip("-").isdigit() else target
+                target = search_query
+                if "t.me/" in target:
+                    path = target.split("t.me/", 1)[-1].split("?", 1)[0].strip("/")
+                    parts = [p for p in path.split("/") if p]
+                    if len(parts) >= 2 and parts[0] == "c" and parts[1].isdigit():
+                        target = f"-100{parts[1]}"
+                    elif parts:
+                        target = parts[0]
+                target = int(target) if isinstance(target, str) and target.lstrip("-").isdigit() else target
                 entity = await client.get_entity(target)
                 if entity:
                     matches.append(entity)
