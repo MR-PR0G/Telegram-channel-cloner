@@ -1,15 +1,16 @@
 import asyncio
 import sys
 import argparse
+from urllib.parse import urlparse
 from rich.console import Console
 from telethon import utils as tl_utils
 import config
 from src.logger import setup_logger
 from src.authentication import get_authenticated_client
-from src.dialog_search import fetch_cached_dialogs, search_dialogs
+from src.dialog_search import fetch_cached_dialogs, search_dialogs, resolve_entity_arg
 from src.cloner import execute_cloning, execute_retry_failed_messages
 from src.progress import (
-    load_progress, clear_progress, get_failed_messages_count, clear_failed_messages
+    load_progress, clear_progress, get_failed_messages_count, clear_failed_messages, clear_reply_map
 )
 from src.utils import get_entity_display_name, get_entity_username
 
@@ -17,6 +18,9 @@ console = Console()
 
 def parse_arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Telegram Channel Cloner")
+    parser.add_argument("--source", type=str, default=None, help="Source channel ID, @username, t.me link, or 'saved'")
+    parser.add_argument("--dest", type=str, default=None, help="Destination channel ID, @username, t.me link, or 'saved'")
+    parser.add_argument("--proxy", type=str, default=None, help="Proxy URL (e.g. socks5://127.0.0.1:1080, http://127.0.0.1:2080, or 'none')")
     parser.add_argument("--retry-failed", action="store_true", help="Retry failed messages from failed_messages.json")
     parser.add_argument("--resume", action="store_true", help="Automatically resume previous session")
     parser.add_argument("--no-resume", action="store_true", help="Start fresh without prompting to resume")
@@ -28,10 +32,32 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument("--dry-run", action="store_true", help="Simulate cloning and show summary without sending messages")
     return parser.parse_args()
 
+def _apply_proxy_arg(proxy_arg: str) -> None:
+    cleaned = proxy_arg.strip()
+    if cleaned.lower() in ("none", "off", "false", "0"):
+        config.USE_PROXY = False
+        return
+    if "://" not in cleaned:
+        cleaned = f"http://{cleaned}"
+    parsed = urlparse(cleaned)
+    if not parsed.hostname or not parsed.port:
+        raise ValueError(f"Invalid proxy URL: {proxy_arg}")
+    scheme = (parsed.scheme or "http").upper()
+    if scheme not in ("HTTP", "SOCKS5", "SOCKS4"):
+        raise ValueError(f"Unsupported proxy scheme: {scheme}")
+    config.USE_PROXY = True
+    config.PROXY_TYPE = scheme
+    config.PROXY_HOST = parsed.hostname
+    config.PROXY_PORT = parsed.port
+    config.PROXY_USERNAME = parsed.username
+    config.PROXY_PASSWORD = parsed.password
+
 async def async_main() -> None:
     args = parse_arguments()
     setup_logger()
 
+    if args.proxy is not None:
+        _apply_proxy_arg(args.proxy)
     if args.batch_size is not None:
         config.BATCH_SIZE = args.batch_size
     if args.batch_cooldown is not None:
@@ -127,9 +153,14 @@ async def async_main() -> None:
     if not use_resume:
         if not config.DRY_RUN:
             clear_progress()
-        cached_dialogs = await fetch_cached_dialogs(client)
-        source_dialog = await search_dialogs(client, cached_dialogs, "Search source channel: ")
-        dest_dialog = await search_dialogs(client, cached_dialogs, "Search destination channel: ")
+            clear_reply_map()
+        if args.source and args.dest:
+            source_dialog = await resolve_entity_arg(client, args.source)
+            dest_dialog = await resolve_entity_arg(client, args.dest)
+        else:
+            cached_dialogs = await fetch_cached_dialogs(client)
+            source_dialog = await resolve_entity_arg(client, args.source) if args.source else await search_dialogs(client, cached_dialogs, "Search source channel: ")
+            dest_dialog = await resolve_entity_arg(client, args.dest) if args.dest else await search_dialogs(client, cached_dialogs, "Search destination channel: ")
 
     source_id = tl_utils.get_peer_id(getattr(source_dialog, "entity", source_dialog))
     dest_id = tl_utils.get_peer_id(getattr(dest_dialog, "entity", dest_dialog))
@@ -153,6 +184,7 @@ async def async_main() -> None:
 
         if not config.DRY_RUN:
             clear_progress()
+            clear_reply_map()
         console.print("\n[bold green]Cloning completed successfully.[/bold green]")
 
     except (KeyboardInterrupt, SystemExit):

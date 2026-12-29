@@ -71,6 +71,7 @@ NETWORK_RETRIES: int = 3
 
 SESSION_DIR: str = "session"
 PROGRESS_FILE: str = "progress.json"
+REPLY_MAP_FILE: str = "reply_map.json"
 FAILED_LOG_FILE: str = "failed_messages.json"
 LOG_DIR: str = "logs"
 TEMP_DOWNLOAD_DIR: str = "temp_downloads"

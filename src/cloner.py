@@ -15,7 +15,8 @@ from rich.table import Table
 import config
 from src.progress import (
     CloneProgress, save_progress, log_failed_message,
-    load_failed_messages, remove_failed_message, remove_failed_messages
+    load_failed_messages, remove_failed_message, remove_failed_messages,
+    load_reply_map, save_reply_map
 )
 from src.message_handler import process_single_message
 from src.utils import format_timedelta, process_text_content, is_date_in_range, is_media_allowed
@@ -86,7 +87,7 @@ async def execute_cloning(
     total_messages_count = await get_total_messages_count(client, source_id)
     logger.info(f"Total source messages: {total_messages_count}")
 
-    reply_map_registry: Dict[int, int] = {}
+    reply_map_registry: Dict[int, int] = load_reply_map() if (resume_from_msg_id > 0 and not config.DRY_RUN) else {}
     copied_tracker = initial_copied
     skipped_tracker = 0
     failed_tracker = 0
@@ -95,7 +96,7 @@ async def execute_cloning(
 
     album_accumulator: List[any] = []
     current_album_id = None
-    current_checkpoint_id = resume_from_msg_id
+    current_checkpoint_id = resume_from_msg_id if resume_from_msg_id > 0 else max(0, config.MIN_MSG_ID - 1)
 
     async def flush_album_buffer() -> None:
         nonlocal copied_tracker, skipped_tracker, failed_tracker, batch_counter
@@ -178,6 +179,7 @@ async def execute_cloning(
                     last_source_msg_id=last_id, copied_count=copied_tracker,
                     timestamp=time.time(), source_title=source_title, destination_title=destination_title
                 ))
+                save_reply_map(reply_map_registry)
         except Exception as exc:
             logger.error(f"Failed sending media group: {exc}")
             for orig_msg in valid_album_msgs:
@@ -249,7 +251,11 @@ async def execute_cloning(
             if not messages_chunk:
                 break
 
+            reached_max_id = False
             for raw_message in messages_chunk:
+                if config.MAX_MSG_ID > 0 and raw_message.id > config.MAX_MSG_ID:
+                    reached_max_id = True
+                    break
                 current_checkpoint_id = raw_message.id
 
                 if is_album_element(raw_message):
@@ -288,6 +294,8 @@ async def execute_cloning(
                         last_source_msg_id=current_checkpoint_id, copied_count=copied_tracker,
                         timestamp=time.time(), source_title=source_title, destination_title=destination_title
                     ))
+                    if copied_tracker % 20 == 0:
+                        save_reply_map(reply_map_registry)
 
                 mode_status = "Dry Run" if config.DRY_RUN else status_msg
                 grid_layout.update(Panel(generate_progress_table(
@@ -295,8 +303,14 @@ async def execute_cloning(
                     copied_tracker, total_messages_count, rate, elapsed, eta, mode_status
                 ), title="Telegram Channel Cloner", border_style="yellow" if config.DRY_RUN else "cyan"))
 
+            if reached_max_id:
+                break
+
     if album_accumulator:
         await flush_album_buffer()
+
+    if not config.DRY_RUN and reply_map_registry:
+        save_reply_map(reply_map_registry)
 
     total_elapsed = time.time() - start_time
     avg_rate = (copied_tracker - initial_copied) / total_elapsed if total_elapsed > 0 else 0.0

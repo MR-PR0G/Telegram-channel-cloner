@@ -1,6 +1,6 @@
 import os
 from dataclasses import dataclass, asdict
-from typing import Optional, List
+from typing import Optional, List, Dict
 import orjson
 import config
 from src.logger import get_logger
@@ -105,3 +105,30 @@ def clear_failed_messages() -> None:
             os.remove(config.FAILED_LOG_FILE)
         except Exception as e:
             logger.error(f"Failed to clear failed messages log: {e}")
+
+def save_reply_map(reply_map: Dict[int, int]) -> None:
+    try:
+        serializable = {str(k): int(v) for k, v in reply_map.items()}
+        _atomic_write_bytes(config.REPLY_MAP_FILE, orjson.dumps(serializable))
+    except Exception as e:
+        logger.error(f"Failed to save reply map: {e}")
+
+def load_reply_map() -> Dict[int, int]:
+    if not os.path.exists(config.REPLY_MAP_FILE):
+        return {}
+    try:
+        with open(config.REPLY_MAP_FILE, "rb") as f:
+            raw = orjson.loads(f.read())
+        if isinstance(raw, dict):
+            return {int(k): int(v) for k, v in raw.items()}
+        return {}
+    except Exception as e:
+        logger.error(f"Failed to load reply map: {e}")
+        return {}
+
+def clear_reply_map() -> None:
+    if os.path.exists(config.REPLY_MAP_FILE):
+        try:
+            os.remove(config.REPLY_MAP_FILE)
+        except Exception as e:
+            logger.error(f"Failed to clear reply map: {e}")

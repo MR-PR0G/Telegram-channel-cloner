@@ -39,6 +39,7 @@ logs/
 
 # Runtime state files
 progress.json
+reply_map.json
 failed_messages.json
 
 # Environment variables & secrets

@@ -19,6 +19,10 @@ Cloning massive Telegram channels (10,000+ to 50,000+ messages) often fails due 
 ## 🌟 What's New in v0.1.4
 
 - ⚡ **Instant Total Count Fix (`TotalList`)**: Fixed a subtle bug where `limit=0` returned an empty `TotalList`, previously triggering a full channel scan instead of returning `.total` in 1 API call.
+- 🚀 **Instant `--min-id` / `--max-id` Range Jump**: Starts fetching directly at `MIN_MSG_ID - 1` and stops immediately after `MAX_MSG_ID`, avoiding unnecessary scans on massive channels.
+- 🔗 **Persistent Reply Mapping (`reply_map.json`)**: Saves and restores message ID mappings across resumed sessions so reply chains remain intact after restarts.
+- 🤖 **Non-Interactive CLI Flags (`--source`, `--dest`, `--proxy`)**: Run unattended cloning jobs directly on servers or Termux without interactive prompts.
+- 📜 **Rotating Log Files**: Uses `RotatingFileHandler` (`logs/cloner.log`, 5 MB × 3 backups) to prevent unbounded disk usage.
 - ✂️ **Automatic Long-Message Splitting (> 4096 chars)**: Long text messages and caption overflows exceeding Telegram's 4096-character limit are now automatically split into chained reply messages.
 - 💾 **Atomic Progress & Failed-Queue Writes**: Checkpoints (`progress.json` and `failed_messages.json`) now write via temp-file replacement to prevent JSON corruption on crashes or sudden disconnects.
 - 🎯 **Marked Peer ID & `t.me` Link Fixes**: Direct `@username` and `t.me/c/...` resolutions now convert entity IDs with `get_peer_id()` so resuming channels always succeeds.

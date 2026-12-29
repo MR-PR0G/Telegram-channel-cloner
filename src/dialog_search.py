@@ -28,6 +28,22 @@ async def fetch_cached_dialogs(client: TelegramClient) -> List[Dialog]:
     logger.info(f"Cached {len(dialogs)} dialogs.")
     return dialogs
 
+async def resolve_entity_arg(client: TelegramClient, value: str):
+    cleaned = value.strip()
+    if cleaned.lower() in ("saved", "me", "saved messages"):
+        return await client.get_me()
+    target = cleaned
+    if "t.me/" in target:
+        path = target.split("t.me/", 1)[-1].split("?", 1)[0].strip("/")
+        parts = [p for p in path.split("/") if p]
+        if len(parts) >= 2 and parts[0] == "c" and parts[1].isdigit():
+            target = f"-100{parts[1]}"
+        elif parts:
+            target = parts[0]
+    if isinstance(target, str) and target.lstrip("-").isdigit():
+        target = int(target)
+    return await client.get_entity(target)
+
 async def search_dialogs(client: TelegramClient, dialogs: List[Dialog], prompt_text: str):
     while True:
         search_query = console.input(f"\n[bold cyan]{prompt_text}[/bold cyan]").strip()
@@ -49,16 +65,7 @@ async def search_dialogs(client: TelegramClient, dialogs: List[Dialog], prompt_t
         # Fallback: check direct ID, @username, or t.me link resolution
         if not matches and (search_query.startswith("-100") or search_query.lstrip("-").isdigit() or search_query.startswith("@") or "t.me/" in search_query):
             try:
-                target = search_query
-                if "t.me/" in target:
-                    path = target.split("t.me/", 1)[-1].split("?", 1)[0].strip("/")
-                    parts = [p for p in path.split("/") if p]
-                    if len(parts) >= 2 and parts[0] == "c" and parts[1].isdigit():
-                        target = f"-100{parts[1]}"
-                    elif parts:
-                        target = parts[0]
-                target = int(target) if isinstance(target, str) and target.lstrip("-").isdigit() else target
-                entity = await client.get_entity(target)
+                entity = await resolve_entity_arg(client, search_query)
                 if entity:
                     matches.append(entity)
             except Exception:

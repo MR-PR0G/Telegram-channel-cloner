@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: MIT
 
 import logging
+from logging.handlers import RotatingFileHandler
 import os
 from datetime import datetime
 import config
@@ -16,18 +17,22 @@ def setup_logger() -> logging.Logger:
 
     logger_instance = logging.getLogger("TelegramCloner")
     logger_instance.setLevel(getattr(logging, config.LOG_LEVEL, logging.INFO))
-    
-    timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
-    log_filename = os.path.join(config.LOG_DIR, f"{timestamp}.log")
-    
-    file_handler = logging.FileHandler(log_filename, encoding="utf-8")
+
+    log_filename = os.path.join(config.LOG_DIR, "cloner.log")
+
+    file_handler = RotatingFileHandler(
+        log_filename,
+        maxBytes=5 * 1024 * 1024,
+        backupCount=3,
+        encoding="utf-8"
+    )
     formatter = logging.Formatter(
         "[%(asctime)s] [%(levelname)s] [%(filename)s:%(lineno)d]: %(message)s",
         datefmt="%Y-%m-%d %H:%M:%S"
     )
     file_handler.setFormatter(formatter)
     logger_instance.addHandler(file_handler)
-    
+
     _logger = logger_instance
     return _logger
 
